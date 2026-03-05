@@ -1,0 +1,39 @@
+/***********************************************************************
+ * Copyright (c)  2017 - 2020, Unicmicro Co.,Ltd .
+ * All rights reserved.
+ * Filename    : main.c
+ * Description : main source file
+ * Author(s)   : Dan
+ * version     : V1.0
+ * Modify date : 2019-02-21
+ ***********************************************************************/
+#include  "system_um321x.h"
+#include  "common.h"
+//#include  "config.h"
+#include  "app.h"
+#include  "uart0.h"
+
+/***********************************************************************
+ * function: main frame
+ * input£º (none)   
+ * output£º(none)                 
+ * return£º(none)
+ ***********************************************************************/
+int main(void)  
+{  	
+	SystemInit(); 
+	
+	delay_init(SystemCoreClock);
+	
+	uart_init();
+		
+	gd25q32c_flash_test();
+	
+	while(1) 
+	{
+
+	}
+}
+
+
+
