@@ -9,6 +9,7 @@
  ***********************************************************************/
 #include  "system_um321x.h"
 #include  "app.h"
+#include  "GDEH0213Z98.h"
 #include  "uart0.h"
 #include  "common.h"
 /***********************************************************************
@@ -26,11 +27,13 @@ int main(void)
 	
 	uart_init();
 	
-	gpio_test();
+	epd_setup();
+
+	//gpio_test();
 	
 	while(1) 
 	{
-
+		epd_loop();
 	}
 }
 

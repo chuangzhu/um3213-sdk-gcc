@@ -1,20 +1,21 @@
-#include <SPI.h>
-#include"Ap_29demo.h"
+#include "gpio.h"
+#include "common.h"
+#include "Ap_29demo.h"
 //IO settings
 
-int BUSY_Pin = A14; 
-int RES_Pin = A15; 
-int DC_Pin = A16; 
-int CS_Pin = A17; 
-//SCLK--GPIO23
-//MOSI---GPIO18
-#define EPD_W21_CS_0 digitalWrite(CS_Pin,LOW)
-#define EPD_W21_CS_1 digitalWrite(CS_Pin,HIGH)
-#define EPD_W21_DC_0  digitalWrite(DC_Pin,LOW)
-#define EPD_W21_DC_1  digitalWrite(DC_Pin,HIGH)
-#define EPD_W21_RST_0 digitalWrite(RES_Pin,LOW)
-#define EPD_W21_RST_1 digitalWrite(RES_Pin,HIGH)
-#define isEPD_W21_BUSY digitalRead(BUSY_Pin)
+#define BUSY_Pin GPIOC,PIN6
+#define RES_Pin GPIOD,PIN3
+#define DC_Pin GPIOD,PIN7
+#define CS_Pin GPIOD,PIN6
+#define SCLK_Pin GPIOD,PIN4
+#define MOSI_Pin GPIOA,PIN2
+#define EPD_W21_CS_0 gpio_setio(CS_Pin,LOW)
+#define EPD_W21_CS_1 gpio_setio(CS_Pin,HIGH)
+#define EPD_W21_DC_0  gpio_setio(DC_Pin,LOW)
+#define EPD_W21_DC_1  gpio_setio(DC_Pin,HIGH)
+#define EPD_W21_RST_0 gpio_setio(RES_Pin,LOW)
+#define EPD_W21_RST_1 gpio_setio(RES_Pin,HIGH)
+#define isEPD_W21_BUSY gpio_getio(BUSY_Pin)
 //250*122///////////////////////////////////////
 
 #define MONOMSB_MODE 1
@@ -27,10 +28,6 @@ int CS_Pin = A17;
 #define ALLSCREEN_GRAGHBYTES  4000
 
 ////////FUNCTION//////
-void driver_delay_us(unsigned int xus);
-void driver_delay_xms(unsigned long xms);
-void DELAY_S(unsigned int delaytime);     
-void SPI_Delay(unsigned char xrate);
 void SPI_Write(unsigned char value);
 void Epaper_Write_Command(unsigned char command);
 void Epaper_Write_Data(unsigned char command);
@@ -47,14 +44,29 @@ void EPD_DeepSleep(void);
 void EPD_WhiteScreen_ALL(const unsigned char *BW_datas,const unsigned char *R_datas);
 void EPD_WhiteScreen_ALL_Clean(void);
 
-void setup() {
-   pinMode(BUSY_Pin, INPUT); 
-   pinMode(RES_Pin, OUTPUT);  
-   pinMode(DC_Pin, OUTPUT);    
-   pinMode(CS_Pin, OUTPUT);    
-   //SPI
-   SPI.beginTransaction(SPISettings(10000000, MSBFIRST, SPI_MODE0)); 
-   SPI.begin ();
+void epd_setup() {
+    gpio_init(BUSY_Pin);
+    gpio_dir(BUSY_Pin,GPIO_DIR_IN);			//配置为输入 
+    gpio_in_enable(BUSY_Pin,ENABLE);			//输入使能
+
+    gpio_init(RES_Pin);
+    gpio_dir(RES_Pin,GPIO_DIR_OUT);
+    gpio_config_od(RES_Pin,DISABLE);			//开漏输出禁止，默认推挽输出
+    gpio_init(DC_Pin);
+    gpio_dir(DC_Pin,GPIO_DIR_OUT);
+    gpio_config_od(DC_Pin,DISABLE);			//开漏输出禁止，默认推挽输出
+    gpio_init(CS_Pin);
+    gpio_dir(CS_Pin,GPIO_DIR_OUT);
+    gpio_config_od(CS_Pin,DISABLE);			//开漏输出禁止，默认推挽输出
+
+    //SPI
+    // SPI.beginTransaction(SPISettings(10000000, MSBFIRST, SPI_MODE0)); 
+    gpio_init(SCLK_Pin);
+    gpio_dir(SCLK_Pin,GPIO_DIR_OUT);
+    gpio_config_od(SCLK_Pin,DISABLE);			//开漏输出禁止，默认推挽输出
+    gpio_init(MOSI_Pin);
+    gpio_dir(MOSI_Pin,GPIO_DIR_OUT);
+    gpio_config_od(MOSI_Pin,DISABLE);			//开漏输出禁止，默认推挽输出
 }
 
 //Tips//
@@ -62,18 +74,18 @@ void setup() {
   When the local refresh is performed, the screen does not flash.*/
 /*When you need to transplant the driver, you only need to change the corresponding IO. The BUSY pin is the input mode and the others are the output mode. */
   
-void loop() {
+void epd_loop() {
     //Full screen refresh
     EPD_HW_Init(); //Electronic paper initialization
     EPD_WhiteScreen_ALL(gImage_BW,gImage_R); //Refresh the picture in full screen
     EPD_DeepSleep(); //Enter deep sleep,Sleep instruction is necessary, please do not delete!!! 
-    delay(2000);   
+    delay_ms(2000);   
     
     //Clean
     EPD_HW_Init(); //Electronic paper initialization
     EPD_WhiteScreen_ALL_Clean();
     EPD_DeepSleep(); //Enter deep sleep,Sleep instruction is necessary, please do not delete!!!
-    delay(2000); 
+    delay_ms(2000); 
     while(1);
 }
 
@@ -91,8 +103,18 @@ void loop() {
 ///////////////////EXTERNAL FUNCTION////////////////////////////////////////////////////////////////////////
 void SPI_Write(unsigned char value)                                    
 {                                                           
-    SPI.transfer(value);
+    for (int i = 7; i >= 0; i--) {
+        if (value & (1<<i))
+            gpio_setio(MOSI_Pin,HIGH);
+        else
+            gpio_setio(MOSI_Pin,LOW);
 
+        // MODE_0: sample on rising edge
+        gpio_setio(SCLK_Pin,HIGH);
+        // delay_ns(50)
+        gpio_setio(SCLK_Pin,LOW);
+        // delay_ns(50)
+    }
 }
 
 
@@ -118,9 +140,9 @@ void Epaper_Write_Data(unsigned char command)
 void EPD_HW_Init(void)
 {
   EPD_W21_RST_0;  // Module reset      
-  delay(10); //At least 10ms delay 
+  delay_ms(10); //At least 10ms delay 
   EPD_W21_RST_1; 
-  delay(10); //At least 10ms delay  
+  delay_ms(10); //At least 10ms delay  
     
   Epaper_READBUSY();   
   Epaper_Write_Command(0x12);  //SWRESET
@@ -169,12 +191,12 @@ void EPD_WhiteScreen_ALL(const unsigned char *BW_datas,const unsigned char *R_da
   Epaper_Write_Command(0x24);   //write RAM for black(0)/white (1)
    for(i=0;i<ALLSCREEN_GRAGHBYTES;i++)
    {               
-     Epaper_Write_Data(pgm_read_byte(&BW_datas[i]));
+     Epaper_Write_Data(BW_datas[i]);
    }
   Epaper_Write_Command(0x26);   //write RAM for black(0)/white (1)
    for(i=0;i<ALLSCREEN_GRAGHBYTES;i++)
    {               
-     Epaper_Write_Data(~(pgm_read_byte(&R_datas[i])));
+     Epaper_Write_Data(~(R_datas[i]));
    }
    EPD_Update();   
 }
@@ -209,7 +231,7 @@ void EPD_DeepSleep(void)
 {  
   Epaper_Write_Command(0x10); //enter deep sleep
   Epaper_Write_Data(0x01); 
-  delay(100);
+  delay_ms(100);
 }
 void Epaper_READBUSY(void)
 { 
