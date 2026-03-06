@@ -1,1 +1,3 @@
 Out_Files
+*.o
+*.elf
