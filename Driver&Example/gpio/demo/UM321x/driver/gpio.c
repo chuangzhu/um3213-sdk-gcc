@@ -78,7 +78,7 @@ void GPIO_PC_IRQHandler(void)
 	uint8_t regdata;
 	uint8_t pinvalue;
 	
-	gpiob_it_flag = 1;
+	gpioc_it_flag = 1;
 	
 	pinvalue = 0;
 	regdata = REG_GPIO_RIS(GPIOC);
@@ -104,7 +104,7 @@ void GPIO_PD_IRQHandler(void)
 	uint8_t regdata;
 	uint8_t pinvalue;
 	
-	gpiob_it_flag = 1;
+	gpiod_it_flag = 1;
 	
 	pinvalue = 0;
 	regdata = REG_GPIO_RIS(GPIOD);
